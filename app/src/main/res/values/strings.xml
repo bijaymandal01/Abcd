@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Nova Offline</string>
+    <string name="a11y_desc">Lets Nova start apps from the background and tap Send / the first video after your voice command.</string>
+</resources>

@@ -243,7 +243,7 @@ class AssistantService : Service(), VoiceEngine.Callback {
     private fun invokeCapability(id: String, args: Map<String, String>) {
         val executor = capabilityRegistry.executorFor(id)
         if (executor == null) { say("That capability is not available."); return }
-        val invocation = executor.execute(args)
+        val invocation = suspend { executor.execute(args) }
         invocation.startCoroutine(object : Continuation<com.example.nova.core.CapabilityResult> {
             override val context = EmptyCoroutineContext
             override fun resumeWith(result: Result<com.example.nova.core.CapabilityResult>) {
@@ -287,7 +287,7 @@ class AssistantService : Service(), VoiceEngine.Callback {
             say(if (actions.openPackage(a.pkg)) "Opening ${a.label}." else "I couldn't open ${a.label}.")
             return
         }
-        val invocation = executor.execute(mapOf("app" to a.label))
+        val invocation = suspend { executor.execute(mapOf("app" to a.label)) }
         invocation.startCoroutine(object : Continuation<com.example.nova.core.CapabilityResult> {
             override val context = EmptyCoroutineContext
             override fun resumeWith(result: Result<com.example.nova.core.CapabilityResult>) {

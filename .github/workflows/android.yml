@@ -1,3 +1,4 @@
+
 name: Android CI
 
 on:
@@ -24,14 +25,46 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build with Gradle
-        run: gradle assembleDebug
+      - name: Download and install Vosk speech model
+        run: |
+          set -euo pipefail
+
+          MODEL_URL="https://alphacephei.com/vosk/models/vosk-model-small-en-in-0.4.zip"
+          MODEL_SHA256="20663dcac4d5cb783a579c54d98339344a688e4ec6e1b4a4b059fd1235454cc7"
+
+          mkdir -p "$RUNNER_TEMP/vosk-download"
+          curl -fL --retry 3 "$MODEL_URL" \
+            -o "$RUNNER_TEMP/vosk-model.zip"
+
+          echo "$MODEL_SHA256  $RUNNER_TEMP/vosk-model.zip" | sha256sum -c -
+
+          unzip -q "$RUNNER_TEMP/vosk-model.zip" \
+            -d "$RUNNER_TEMP/vosk-download"
+
+          MODEL_DIR=$(find "$RUNNER_TEMP/vosk-download" \
+            -mindepth 1 -maxdepth 1 -type d | head -n 1)
+
+          test -n "$MODEL_DIR"
+          test -f "$MODEL_DIR/am/final.mdl"
+          test -f "$MODEL_DIR/conf/mfcc.conf"
+
+          mkdir -p app/src/main/assets/model
+          cp -a "$MODEL_DIR/." app/src/main/assets/model/
+
+          echo "Model files installed:"
+          find app/src/main/assets/model -maxdepth 2 -type f | head -n 30
+
+          test -f app/src/main/assets/model/am/final.mdl
+          test -f app/src/main/assets/model/conf/mfcc.conf
+
+      - name: Build Debug APK
+        run: gradle --no-daemon assembleDebug
 
       - name: Audit Debug APK
         run: |
+          set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
-          echo "Using build-tools: $BUILD_TOOLS"
 
           echo "=== 1. APK SIGNATURE VERIFICATION ==="
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
@@ -45,8 +78,9 @@ jobs:
           echo "=== 4. FULL MERGED MANIFEST ==="
           "$BUILD_TOOLS/aapt2" dump xmltree "$APK" --file AndroidManifest.xml
 
-          echo "=== 5. NATIVE LIBS & DEX FILES ==="
-          unzip -l "$APK" | grep -E "(\.so$|\.dex$|res/xml/)"
+          echo "=== 5. NATIVE LIBS, DEX & VOSK MODEL ==="
+          unzip -l "$APK" | grep -E \
+            '(\.so$|\.dex$|assets/model/)'
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
